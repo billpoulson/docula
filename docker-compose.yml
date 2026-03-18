@@ -1,0 +1,12 @@
+services:
+  docula:
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      # Mount the repo / docs directory you want to scan
+      - ${SCAN_DIR:-.}:/data:ro
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+    restart: unless-stopped

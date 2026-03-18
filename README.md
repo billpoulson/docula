@@ -78,6 +78,55 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000), enter the path to a project directory, select your LLM provider, and click **Scan Documentation**.
 
+To use **Cursor agent (CLI)** as the LLM, run the dev server with the startup script so the agent is found (it sets `CURSOR_CLI_PATH` from PATH or common install locations):
+
+- **Windows:** Run `dev.cmd` (or `.\dev.ps1` from PowerShell). Use `dev.cmd 8081` for a different port. If you double-click `dev.ps1`, Windows may ask "open with" — use `dev.cmd` instead.
+- **macOS/Linux:** `./dev.sh` or `./dev.sh 8081`
+
+See [Using Agent in CLI](https://cursor.com/docs/cli/using) for Cursor CLI modes, non-interactive (`-p` / `--print`), and ACP.
+
+## Cursor Agent (MCP)
+
+Docula exposes an MCP server so the Cursor agent can scan documentation from chat.
+
+### In the Docula repo
+
+1. Ensure dependencies are installed (`npm install`).
+2. Add your API key to `.cursor/mcp.json` (or set `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` in your environment so Cursor picks it up):
+
+```json
+{
+  "mcpServers": {
+    "docula": {
+      "command": "npx",
+      "args": ["tsx", "src/mcp/server.ts"],
+      "env": {
+        "OPENAI_API_KEY": "sk-..."
+      }
+    }
+  }
+}
+```
+
+3. Restart Cursor or reload MCP. The **docula** server will show under Tools & MCP.
+4. In chat, ask the agent to scan your docs, e.g. *“Scan the documentation in this project”* or *“Run a doc health check on the `docs` folder.”* The agent will use the `scan_documentation` tool with `directory_path` (e.g. `"."` for the repo root or `"docs"` for a docs folder).
+
+### From another project
+
+To use Docula’s MCP when working in a different repo, point Cursor at the Docula MCP script and pass an API key:
+
+- **Global config** (`~/.cursor/mcp.json`): add a server entry whose `command` runs Docula’s MCP (e.g. `npx tsx /path/to/docula/src/mcp/server.ts`). Set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in `env` or in your shell so the process can use it.
+- The tool’s `directory_path` is resolved from the **current project’s** working directory (where Cursor opened the folder), so use `"."` to scan the current repo or a path like `"docs"` to scan a subfolder.
+
+### Optional env for MCP
+
+| Variable | Description |
+|----------|-------------|
+| `OPENAI_API_KEY` | Used when provider is OpenAI (default). |
+| `ANTHROPIC_API_KEY` | Used when provider is Anthropic. |
+| `DOCULA_PROVIDER` | `openai` or `anthropic` (default: `openai`). |
+| `DOCULA_MODEL` | Model ID (default: first in the provider’s list). |
+
 ## How It Works
 
 Docula uses an AI agent that autonomously:
@@ -100,9 +149,14 @@ src/
     page.tsx            — Dashboard UI (config, agent log, results)
     layout.tsx          — Root layout
   lib/
+    runScan.ts          — Shared scan runner (used by API and MCP server)
     tools.ts            — Agent tool definitions (file scan, git, links, code search)
-    provider.ts         — Multi-LLM provider factory
+    provider.ts        — Multi-LLM provider factory
     types.ts            — Shared TypeScript types
+  mcp/
+    server.ts           — MCP server for Cursor agent (scan_documentation tool)
+.cursor/
+  mcp.json              — Cursor MCP config (docula server)
 Dockerfile              — Multi-stage production build
 docker-compose.yml      — One-command deploy with volume + env
 ```
